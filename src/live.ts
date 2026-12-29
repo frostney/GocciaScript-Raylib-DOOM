@@ -5,7 +5,7 @@
 
 const unitsPerDegree = 2 ** 32 / 360;
 
-// The rules of DOOM itself, for as long as rules.ts has none that work.
+// The rules of DOOM itself, for when no others work.
 const doomRules = {
   pistol: (fire): void => fire("bullet"),
   monsterSpeed: 1,
@@ -14,7 +14,7 @@ const doomRules = {
 /**
  * `load` imports the rules, and `say` tells the player something. Rules that
  * do not load, or that fail when the pistol fires, give way to the last ones
- * that worked.
+ * that worked, and those to DOOM's own should they fail later.
  */
 export const createLiveRules = (engine, load, say) => {
   const { mobjinfo, MF, MT } = engine.info;
@@ -29,12 +29,14 @@ export const createLiveRules = (engine, load, say) => {
   let proven = doomRules;
   let failure = "";
 
+  // A script can throw anything.
   const fail = (error): void => {
-    const [text] = `${error.name}: ${error.message}`.split("\n");
+    const { name = "Error", message = String(error) } = Object(error);
+    const [text] = `${name}: ${message}`.split("\n");
     if (text === failure) return;
     failure = text;
     // the screen has room for some 40 letters
-    say(`rules.ts: ${error.name}, see the terminal.`);
+    say(`rules.ts: ${name}, see the terminal.`);
     console.error(`DOOM: rules.ts: ${text}`);
   };
 
@@ -62,20 +64,21 @@ export const createLiveRules = (engine, load, say) => {
     return shots;
   };
 
-  const loadShots = (): [string, number][] => {
-    try {
-      const shots = shotsOf(rules);
-      proven = rules;
-      return shots;
-    } catch (error) {
-      fail(error);
-      use(proven);
-      return shotsOf(proven);
+  const nextShots = (): [string, number][] => {
+    for (const one of new Set([rules, proven, doomRules])) {
+      try {
+        const shots = shotsOf(one);
+        if (one !== rules) use(one);
+        proven = one;
+        return shots;
+      } catch (error) {
+        fail(error);
+      }
     }
   };
 
   engine.p_pspr.P_SetPistolShot((player, angle: number): void => {
-    for (const [what, turn] of loadShots()) {
+    for (const [what, turn] of nextShots()) {
       const aim = (angle + turn) | 0;
       if (what === "bullet") engine.p_pspr.P_FireBullet(player, aim);
       else engine.p_mobj.P_SpawnPlayerMissile(player.mo, missiles[what], aim);
@@ -87,11 +90,11 @@ export const createLiveRules = (engine, load, say) => {
       try {
         const next = await load();
         if (next === seen) return;
-        const isFirst = seen === null;
+        const isNews = seen !== null || failure !== "";
         seen = next;
         use(next);
         failure = "";
-        if (!isFirst) say("new rules.");
+        if (isNews) say("new rules.");
       } catch (error) {
         fail(error);
       }

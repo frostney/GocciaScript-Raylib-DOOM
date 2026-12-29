@@ -79,9 +79,10 @@ export const pistol = (fire): void => {
 ```
 
 A mistake in the file, or in `pistol` when it fires, is shown in the game, which
-goes on with the last rules that worked. GocciaScript 0.23.0 can miss a save
-that comes within a second of the one before: save again then. The game loads
-the file with an ordinary `import("./rules.ts")` before each picture:
+goes on with the last rules that worked, or with DOOM's own. A mistake that is
+there when the game starts is on the terminal. GocciaScript 0.23.0 can miss a
+save that comes within a second of the one before: save again then. The game
+loads the file with an ordinary `import("./rules.ts")` before each picture:
 GocciaScript reads a module again once its file has changed.
 
 ### Options

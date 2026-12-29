@@ -10,7 +10,6 @@ import { check, finish } from "./driver.ts";
 
 const { state } = engine.g_game;
 const { MT } = engine.info;
-const { thinkercap } = engine.p_tick;
 const player = () => state.players[0];
 
 const file = decodeURIComponent(
@@ -30,13 +29,32 @@ const bullet = '(fire) => fire("bullet")';
 const rockets =
   '(fire) => { for (const turn of [-10, 0, 10]) fire("rocket", turn); }';
 
-const flying = (type: number): number => {
-  let count = 0;
-  for (let thing = thinkercap.next; thing !== thinkercap; thing = thing.next) {
-    if (thing.type === type && thing.target === player().mo) count += 1;
-  }
-  return count;
+const { p_mobj, p_pspr } = engine;
+
+// what left the pistol, shot by shot
+let fired: string[][] = [];
+const { P_SetPistolShot, P_FireBullet } = p_pspr;
+const { P_SpawnPlayerMissile } = p_mobj;
+p_pspr.P_SetPistolShot = (shoot): void =>
+  P_SetPistolShot((player, angle: number): void => {
+    fired.push([]);
+    shoot(player, angle);
+  });
+p_pspr.P_FireBullet = (player, angle: number): void => {
+  fired.at(-1).push("bullet");
+  P_FireBullet(player, angle);
 };
+p_mobj.P_SpawnPlayerMissile = (source, type: number, angle: number) => {
+  fired.at(-1)?.push(type === MT.MT_ROCKET ? "rocket" : "plasma");
+  return P_SpawnPlayerMissile(source, type, angle);
+};
+const shotsSoFar = (): string => {
+  const shots = fired.map((shot) => shot.join(" ")).join(", ");
+  fired = [];
+  return shots;
+};
+const only = (shot: string, shots: string): boolean =>
+  shots !== "" && shots.split(", ").every((one) => one === shot);
 
 let shown = "";
 const watchMessages = (): void =>
@@ -45,46 +63,68 @@ const watchMessages = (): void =>
     return text;
   });
 
+const speedOf = (type: number): number => engine.info.mobjinfo.speed[type];
+
 // the recorded player fires all the time between these tics
 const steps = new Map([
   [1010, (): void => {
-    check(flying(MT.MT_ROCKET) === 0, "the pistol starts with bullets");
+    check(only("bullet", shotsSoFar()), "the pistol starts with bullets");
     watchMessages();
     save(rockets, "0");
   }],
-  [1060, (): void => {
+  [1050, (): void => {
     check(shown === "new rules.", "the game says when it has new rules");
-    check(flying(MT.MT_ROCKET) >= 3, "which give the pistol three rockets");
     check(
-      engine.info.mobjinfo.speed[MT.MT_TROOP] === 0,
-      "and stop the monsters",
+      only("rocket rocket rocket", shotsSoFar()),
+      "which give the pistol three rockets",
     );
-    check(engine.info.mobjinfo.speed[MT.MT_SKULL] === 0, "Lost Souls too");
+    check(speedOf(MT.MT_TROOP) === 0, "and stop the monsters");
+    check(speedOf(MT.MT_SKULL) === 0, "Lost Souls too");
     save("(fire) => {", "1");
   }],
-  [1090, (): void => {
+  [1080, (): void => {
     check(
       shown === "rules.ts: SyntaxError, see the terminal.",
       `the game says so when the rules have a mistake: ${shown}`,
     );
-    check(flying(MT.MT_ROCKET) >= 3, "and the rockets stay");
-    save('(fire) => { fire("rocket"); fire("rokcet"); }', "1");
+    check(
+      only("rocket rocket rocket", shotsSoFar()),
+      "and the rockets stay",
+    );
+    save('(fire) => { fire("plasma"); fire("rokcet"); }', "1");
   }],
-  [1130, (): void => {
+  [1110, (): void => {
     check(
       shown === "rules.ts: TypeError, see the terminal.",
       `and when they fail as the pistol fires: ${shown}`,
     );
-    check(flying(MT.MT_ROCKET) >= 3, "and the rockets stay then too");
     check(
-      engine.info.mobjinfo.speed[MT.MT_TROOP] === 0,
+      only("rocket rocket rocket", shotsSoFar()),
+      "that shot and the next ones are rockets still",
+    );
+    check(
+      speedOf(MT.MT_TROOP) === 0,
       "with the monsters' speed that belongs to them",
     );
-    save(bullet, "1");
+    save(
+      '((shots) => (fire) => { if ((shots += 1) > 1) throw null; fire("plasma"); })(0)',
+      "0",
+    );
+  }],
+  [1150, (): void => {
+    const shots = shotsSoFar();
+    check(
+      shots.startsWith("plasma, bullet"),
+      `rules that fail later give way to DOOM's own: ${shots}`,
+    );
+    check(speedOf(MT.MT_TROOP) > 0, "and the monsters walk again");
+    save(rockets, "1");
   }],
   [1180, (): void => {
-    check(flying(MT.MT_ROCKET) === 0, "the next rules bring the bullets back");
-    check(engine.info.mobjinfo.speed[MT.MT_TROOP] > 0, "and the monsters");
+    check(
+      only("rocket rocket rocket", shotsSoFar()),
+      "until the next rules come",
+    );
   }],
 ]);
 const lastTic = 1181;
