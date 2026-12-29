@@ -59,6 +59,7 @@ const steps = new Map([
       engine.info.mobjinfo.speed[MT.MT_TROOP] === 0,
       "and stop the monsters",
     );
+    check(engine.info.mobjinfo.speed[MT.MT_SKULL] === 0, "Lost Souls too");
     save("(fire) => {", "1");
   }],
   [1090, (): void => {
@@ -67,6 +68,18 @@ const steps = new Map([
       `the game says so when the rules have a mistake: ${shown}`,
     );
     check(flying(MT.MT_ROCKET) >= 3, "and the rockets stay");
+    save('(fire) => { fire("rocket"); fire("rokcet"); }', "1");
+  }],
+  [1130, (): void => {
+    check(
+      shown === "rules.ts: TypeError, see the terminal.",
+      `and when they fail as the pistol fires: ${shown}`,
+    );
+    check(flying(MT.MT_ROCKET) >= 3, "and the rockets stay then too");
+    check(
+      engine.info.mobjinfo.speed[MT.MT_TROOP] === 0,
+      "with the monsters' speed that belongs to them",
+    );
     save(bullet, "1");
   }],
   [1180, (): void => {

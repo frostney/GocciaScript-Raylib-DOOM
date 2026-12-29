@@ -5,18 +5,28 @@
 
 const unitsPerDegree = 2 ** 32 / 360;
 
+// The rules of DOOM itself, for as long as rules.ts has none that work.
+const doomRules = {
+  pistol: (fire): void => fire("bullet"),
+  monsterSpeed: 1,
+};
+
 /**
  * `load` imports the rules, and `say` tells the player something. Rules that
- * do not load or do not work leave the last good ones in place.
+ * do not load, or that fail when the pistol fires, give way to the last ones
+ * that worked.
  */
 export const createLiveRules = (engine, load, say) => {
   const { mobjinfo, MF, MT } = engine.info;
   const missiles = { rocket: MT.MT_ROCKET, plasma: MT.MT_PLASMA };
   const walkingSpeed = [...mobjinfo.speed];
+  // a Lost Soul does not count as a kill
   const isMonster = (type: number): boolean =>
-    (mobjinfo.flags[type] & MF.MF_COUNTKILL) !== 0;
+    type === MT.MT_SKULL || (mobjinfo.flags[type] & MF.MF_COUNTKILL) !== 0;
 
-  let rules = null;
+  let seen = null;
+  let rules = doomRules;
+  let proven = doomRules;
   let failure = "";
 
   const fail = (error): void => {
@@ -28,21 +38,6 @@ export const createLiveRules = (engine, load, say) => {
     console.error(`DOOM: rules.ts: ${text}`);
   };
 
-  const shoot = (player, angle: number): void => {
-    const fire = (what: string, degrees: number = 0): void => {
-      const aim = (angle + degrees * unitsPerDegree) | 0;
-      if (what === "bullet") engine.p_pspr.P_FireBullet(player, aim);
-      else if (what in missiles) {
-        engine.p_mobj.P_SpawnPlayerMissile(player.mo, missiles[what], aim);
-      } else throw new TypeError(`the pistol cannot fire ${what}`);
-    };
-    try {
-      rules.pistol(fire);
-    } catch (error) {
-      fail(error);
-    }
-  };
-
   const use = (next): void => {
     const speed = Number(next.monsterSpeed);
     if (typeof next.pistol !== "function" || !(speed >= 0)) {
@@ -51,18 +46,52 @@ export const createLiveRules = (engine, load, say) => {
     for (const [type, usual] of walkingSpeed.entries()) {
       if (isMonster(type)) mobjinfo.speed[type] = Math.round(usual * speed);
     }
-    if (rules !== null) say("new rules.");
     rules = next;
-    failure = "";
   };
 
-  engine.p_pspr.P_SetPistolShot(shoot);
+  // What the pistol fires, all of it before the first shot leaves: a rule that
+  // fails halfway fires nothing.
+  const shotsOf = ({ pistol }): [string, number][] => {
+    const shots: [string, number][] = [];
+    pistol((what: string, degrees: number = 0): void => {
+      if (what !== "bullet" && !(what in missiles)) {
+        throw new TypeError(`the pistol cannot fire ${what}`);
+      }
+      shots.push([what, degrees * unitsPerDegree]);
+    });
+    return shots;
+  };
+
+  const loadShots = (): [string, number][] => {
+    try {
+      const shots = shotsOf(rules);
+      proven = rules;
+      return shots;
+    } catch (error) {
+      fail(error);
+      use(proven);
+      return shotsOf(proven);
+    }
+  };
+
+  engine.p_pspr.P_SetPistolShot((player, angle: number): void => {
+    for (const [what, turn] of loadShots()) {
+      const aim = (angle + turn) | 0;
+      if (what === "bullet") engine.p_pspr.P_FireBullet(player, aim);
+      else engine.p_mobj.P_SpawnPlayerMissile(player.mo, missiles[what], aim);
+    }
+  });
 
   return {
     refresh: async (): Promise<void> => {
       try {
         const next = await load();
-        if (next !== rules) use(next);
+        if (next === seen) return;
+        const isFirst = seen === null;
+        seen = next;
+        use(next);
+        failure = "";
+        if (!isFirst) say("new rules.");
       } catch (error) {
         fail(error);
       }
