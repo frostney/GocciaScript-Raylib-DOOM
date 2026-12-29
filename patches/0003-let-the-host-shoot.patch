@@ -1,0 +1,43 @@
+Let the host say what a pistol shot does.
+
+SPDX-License-Identifier: GPL-2.0-only
+
+diff --git a/p_pspr.mjs b/p_pspr.mjs
+index 2d3c84c..474adc1 100644
+--- a/p_pspr.mjs
++++ b/p_pspr.mjs
+@@ -325,15 +325,23 @@ function P_GunShot(mo, accurate, baseAngle) {
+     PMap.P_LineAttack(mo, angle >>> 0, DD.MISSILERANGE, bulletslope, damage)
+ }
+ 
++// One bullet, as the pistol fires it, at the given angle.
++function P_FireBullet(player, angle) {
++    P_BulletSlope(player.mo, angle)
++    P_GunShot(player.mo, !player.refire, angle)
++}
++
++// What a pistol shot does, for a host that has rules of its own.
++let pistolShot = P_FireBullet
++function P_SetPistolShot(shoot) { pistolShot = shoot }
++
+ function A_FirePistol(player, psp) {
+     S.StartSound(player.mo, SFX.sfx_pistol)
+     PM.P_SetMobjState(player.mo, I.S.S_PLAY_ATK2)
+     player.ammo[weaponinfo[player.readyweapon].ammo]--
+     P_SetPsprite(player, ps_flash,
+         weaponinfo[player.readyweapon].flashstate)
+-    const ba = P_PlayerAimAngle(player)
+-    P_BulletSlope(player.mo, ba)
+-    P_GunShot(player.mo, !player.refire, ba)
++    pistolShot(player, P_PlayerAimAngle(player))
+ }
+ 
+ function A_FireShotgun(player, psp) {
+@@ -447,6 +455,7 @@ let SFX = null
+ exports = {
+     P_SetPsprite, P_BringUpWeapon, P_CheckAmmo, P_FireWeapon,
+     P_DropWeapon, P_SetupPsprites, P_MovePsprites,
++    P_FireBullet, P_SetPistolShot,
+     ps_weapon, ps_flash, NUMPSPRITES,
+     init: function (D) {
+         DD = D.defs; T = D.tables; R = D.m_random; I = D.info

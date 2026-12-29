@@ -103,6 +103,7 @@ test-play: prepare freedoom
 	cp "$(FREEDOOM_WAD)" "$(CACHED_IWAD)"
 	$(RUN) tests/play/menus.ts
 	$(RUN) tests/play/level.ts
+	$(RUN) tests/play/rules.ts
 
 clean:
 	@if [ "$(CACHE_DIR)" = "$(CURDIR)/.cache" ]; then \

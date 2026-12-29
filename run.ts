@@ -10,6 +10,7 @@ import {
   WindowShouldClose,
 } from "@frostney/gocciascript-raylib";
 import { createGame } from "./src/game.ts";
+import { createLiveRules } from "./src/live.ts";
 import { openStorage } from "./src/storage.ts";
 
 const secondsPerTic = 1 / 35;
@@ -35,12 +36,19 @@ const collect = (): void => {
 
 const storage = await openStorage(options.game ?? "doom");
 const game = createGame(engine, iwad, storage, options);
+const rules = createLiveRules(
+  engine,
+  options.loadRules ?? (() => import("./rules.ts")),
+  game.say,
+);
+await rules.refresh();
 
 try {
   let nextTic = GetTime();
   const now = options.fast === true ? (): number => nextTic : GetTime;
   const limit = options.fast === true ? 1 : mostTicsPerFrame;
   while (!stopped && !WindowShouldClose() && !game.isFinished()) {
+    await rules.refresh();
     let due = 0;
     while (now() >= nextTic && due < limit) {
       game.tic();
