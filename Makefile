@@ -67,8 +67,9 @@ prepare: $(GENERATED_STAMP)
 
 $(FREEDOOM_ARCHIVE):
 	mkdir -p "$(CACHE_DIR)"
-	curl --fail --location "$(FREEDOOM_URL)" --output "$@"
-	@echo "$(FREEDOOM_SHA256)  $@" | shasum -a 256 -c -
+	curl --fail --location "$(FREEDOOM_URL)" --output "$@.tmp"
+	@echo "$(FREEDOOM_SHA256)  $@.tmp" | shasum -a 256 -c -
+	mv "$@.tmp" "$@"
 
 $(FREEDOOM_WAD): $(FREEDOOM_ARCHIVE)
 	unzip -oq "$(FREEDOOM_ARCHIVE)" -d "$(CACHE_DIR)"
