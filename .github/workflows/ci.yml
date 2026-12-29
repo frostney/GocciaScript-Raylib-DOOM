@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  GOCCIA_VERSION: 0.23.0
+
+jobs:
+  play:
+    name: DOOM, its menus and a level played to its end
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install raylib build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            cmake \
+            libasound2-dev \
+            libgl1-mesa-dev \
+            libglu1-mesa-dev \
+            libx11-dev \
+            libxcursor-dev \
+            libxi-dev \
+            libxinerama-dev \
+            libxrandr-dev \
+            ninja-build \
+            unzip \
+            xauth \
+            xvfb
+
+      - name: Build raylib 6.2
+        run: |
+          git clone --filter=blob:none https://github.com/raysan5/raylib.git "$RUNNER_TEMP/raylib"
+          git -C "$RUNNER_TEMP/raylib" checkout 02566453880e06bec97f5b8160fa6fe1e98397ca
+          cmake \
+            -S "$RUNNER_TEMP/raylib" \
+            -B "$RUNNER_TEMP/raylib-build" \
+            -G Ninja \
+            -DBUILD_EXAMPLES=OFF \
+            -DBUILD_SHARED_LIBS=ON \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/raylib-install"
+          cmake --build "$RUNNER_TEMP/raylib-build"
+          cmake --install "$RUNNER_TEMP/raylib-build"
+          ln -s "$RUNNER_TEMP/raylib-install/lib/libraylib.so" ./libraylib.so
+          echo "LD_LIBRARY_PATH=$RUNNER_TEMP/raylib-install/lib" >> "$GITHUB_ENV"
+
+      - name: Download GocciaScript
+        run: |
+          curl --fail --location \
+            "https://github.com/frostney/GocciaScript/releases/download/$GOCCIA_VERSION/gocciascript-$GOCCIA_VERSION-linux-x64.tar.gz" \
+            --output "$RUNNER_TEMP/gocciascript.tar.gz"
+          mkdir "$RUNNER_TEMP/gocciascript"
+          tar -xzf "$RUNNER_TEMP/gocciascript.tar.gz" -C "$RUNNER_TEMP/gocciascript" --strip-components=1
+          echo "$RUNNER_TEMP/gocciascript" >> "$GITHUB_PATH"
+
+      - run: xvfb-run -a make test
+
+  # The released GocciaScript opens no window on macOS; see README.md.
+  unit-macos:
+    name: Unit tests on macOS
+    runs-on: macos-15
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download GocciaScript
+        run: |
+          curl --fail --location \
+            "https://github.com/frostney/GocciaScript/releases/download/$GOCCIA_VERSION/gocciascript-$GOCCIA_VERSION-macos-arm64.zip" \
+            --output "$RUNNER_TEMP/gocciascript.zip"
+          unzip -q "$RUNNER_TEMP/gocciascript.zip" -d "$RUNNER_TEMP/gocciascript"
+          dirname "$(find "$RUNNER_TEMP/gocciascript" -type f -name GocciaTestRunner -print -quit)" >> "$GITHUB_PATH"
+
+      - run: make test-unit

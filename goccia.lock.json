@@ -1,0 +1,14 @@
+{
+  "packages": {
+    "github:frostney/GocciaScript-Raylib@0e396ad3bb996b5c450857952e91e7d8eccda4e1": {
+      "artifacts": {
+        "bindings/raylib.ts": {
+          "sha256": "5cc60d7f99b08d5d317d59dfb441a95acb790f3cae5db3b677b16eb423424ae7"
+        }
+      },
+      "commit": "0e396ad3bb996b5c450857952e91e7d8eccda4e1",
+      "ref": "commit"
+    }
+  },
+  "version": 1
+}

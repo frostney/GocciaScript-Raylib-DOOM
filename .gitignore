@@ -1,0 +1,9 @@
+/.cache/
+/.goccia/
+/goccia.lock.json.lock
+/saves/
+*.dylib
+*.so
+*.wad
+/.agent/
+.DS_Store
