@@ -66,6 +66,25 @@ GocciaScript's trust store instead.
 The options menu sets the size of the picture, the speed of the mouse and the
 volumes. The game waits in its menu when its window loses the focus.
 
+### Change the rules while you play
+
+`rules.ts` says what a shot of the pistol does and how fast the monsters walk.
+Edit it while the game runs and save it: the level goes on where it is, and the
+next shot uses the new rules.
+
+```ts
+export const pistol = (fire): void => {
+  for (const turn of [-16, -8, 0, 8, 16]) fire("rocket", turn);
+};
+```
+
+A mistake in the file, or in `pistol` when it fires, is shown in the game, which
+goes on with the last rules that worked, or with DOOM's own. A mistake that is
+there when the game starts is on the terminal. GocciaScript 0.23.0 can miss a
+save that comes within a second of the one before: save again then. The game
+loads the file with an ordinary `import("./rules.ts")` before each picture:
+GocciaScript reads a module again once its file has changed.
+
 ### Options
 
 | Setting | Does |
@@ -124,8 +143,9 @@ make test-play
 `test-unit` covers the song formats, the synthesizer, the sound effects, the
 palette, recordings and Freedoom's text patches. `test-play` runs the whole
 game in a hidden window. One part presses keys through the menus, a saved
-game and the options. The other plays Freedoom's first level from start to end
-with recorded commands, `tests/play/e1m1.lmp`. The recording is an ordinary
+game and the options. Another saves new rules during a level. The third plays
+Freedoom's first level from start to end with recorded commands,
+`tests/play/e1m1.lmp`. The recording is an ordinary
 DOOM demo, and Chocolate Doom 3.1.0 ends it with the same time, kills, items and
 secrets.
 

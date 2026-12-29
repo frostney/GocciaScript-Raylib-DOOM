@@ -494,6 +494,9 @@ export const createGame = (engine, iwad: Uint8Array, storage, options = {}) => {
     tic,
     draw,
     setFocus,
+    say: (text: string): void => {
+      player().message = text;
+    },
     updateSound: (): void => {
       sound.S_UpdateSounds();
       platformSound.I_UpdateSound();
